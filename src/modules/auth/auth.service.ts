@@ -1,5 +1,4 @@
 import {
-  Body,
   ConflictException,
   Injectable,
   InternalServerErrorException,
@@ -9,33 +8,33 @@ import { registerDto } from './dtos/registerDto.dto.js';
 import { ResponseDto } from './dtos/response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
-import { randomBytes } from 'crypto';
-import { createHash } from 'node:crypto';
+import * as bcrypt from 'bcrypt';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-const bcrypt = require('bcrypt');
+const BCRYPT_ROUNDS = 10;
+const ACCESS_TOKEN_TTL = '15m';
+const REFRESH_TOKEN_TTL = '7d';
 
 @Injectable()
 export class AuthService {
-  private readonly slatsRounds = 10;
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
   ) {}
+
   async register(body: registerDto): Promise<ResponseDto> {
     const { email, password, firstName, lastName } = body;
 
-    const exitingUser = await this.prisma.user.findUnique({
-      where: {
-        email,
-      },
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
     });
 
-    if (exitingUser) {
+    if (existingUser) {
       throw new ConflictException('User already exists');
     }
 
     try {
-      const hashedPassword = await bcrypt.hash(password, this.slatsRounds);
+      const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
       const user = await this.prisma.user.create({
         data: {
@@ -56,11 +55,6 @@ export class AuthService {
       });
 
       const tokens = await this.generateTokens(user.id, user.email);
-
-      // const hashedRefreshToken = createHash('sha256')
-      //   .update(tokens.refreshToken)
-      //   .digest('hex');
-      // await this.updateRefreshToken(user.id, hashedRefreshToken);
       await this.updateRefreshToken(user.id, tokens.refreshToken);
 
       return {
@@ -79,7 +73,7 @@ export class AuthService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-        expiresIn: '15m',
+        expiresIn: ACCESS_TOKEN_TTL,
         secret: process.env.JWT_ACCESS_SECRET,
       }),
       this.jwtService.signAsync(
@@ -88,25 +82,21 @@ export class AuthService {
           jti: refreshId,
         },
         {
-          expiresIn: '7d',
+          expiresIn: REFRESH_TOKEN_TTL,
           secret: process.env.JWT_REFRESH_SECRET,
         },
       ),
     ]);
+
     return { accessToken, refreshToken };
   }
 
-  async updateRefreshToken(
+  // Rotates: the presented token stops working the moment a new pair is issued,
+  // because the stored hash is replaced.
+  async refresh(
     userId: string,
-    refreshToken: string,
-  ): Promise<void> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken },
-    });
-  }
-
-  async refreshToken(userId: string): Promise<ResponseDto> {
+    presentedRefreshToken: string,
+  ): Promise<ResponseDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -115,16 +105,52 @@ export class AuthService {
         firstName: true,
         lastName: true,
         role: true,
-        password: false,
+        refreshToken: true,
       },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('user not found');
+    if (!user || !user.refreshToken) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (!this.matchesStoredHash(presentedRefreshToken, user.refreshToken)) {
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
     const tokens = await this.generateTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, tokens.refreshToken);
-    return { ...tokens, user };
+
+    const safeUser = {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+    };
+
+    return { ...tokens, user: safeUser };
+  }
+
+  async updateRefreshToken(
+    userId: string,
+    refreshToken: string,
+  ): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { refreshToken: this.hashToken(refreshToken) },
+    });
+  }
+
+  private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private matchesStoredHash(presented: string, storedHash: string): boolean {
+    const presentedHash = Buffer.from(this.hashToken(presented), 'hex');
+    const stored = Buffer.from(storedHash, 'hex');
+    if (presentedHash.length !== stored.length) {
+      return false;
+    }
+    return timingSafeEqual(presentedHash, stored);
   }
 }
