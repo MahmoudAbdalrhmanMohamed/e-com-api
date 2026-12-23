@@ -1,8 +1,15 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { ResponseDto } from './dtos/response.dto.js';
 import { registerDto } from './dtos/registerDto.dto.js';
-import { refreshTokenGuard } from '../../guards/refresh-token.guard.js';
+import { RefreshTokenGuard } from '../../guards/refresh-token.guard.js';
 import { GetUser } from '../../common/decoratoers/get-user.decoratoer.js';
 
 @Controller('auth')
@@ -14,8 +21,13 @@ export class AuthController {
     return await this.authService.register(body);
   }
 
-  @UseGuards(refreshTokenGuard)
-  async refreshToken(@GetUser('id') userId: string): Promise<ResponseDto> {
-    return await this.authService.refreshToken(userId)
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RefreshTokenGuard)
+  async refresh(
+    @GetUser('userId') userId: string,
+    @GetUser('refreshToken') refreshToken: string,
+  ): Promise<ResponseDto> {
+    return await this.authService.refresh(userId, refreshToken);
   }
 }
