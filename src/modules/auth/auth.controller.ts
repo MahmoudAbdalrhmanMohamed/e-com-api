@@ -1,8 +1,15 @@
-import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { ResponseDto } from './dtos/response.dto.js';
 import { register } from './dtos/register.dto.js';
-import { refreshTokenGuard } from '../../guards/refresh-token.guard.js';
+import { RefreshTokenGuard } from '../../guards/refresh-token.guard.js';
 import { GetUser } from '../../common/decorators/get-user.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { LoginDto } from './dtos/login.dto.js';
@@ -33,15 +40,19 @@ export class AuthController {
   }
 
   @Post('refresh')
-  @UseGuards(refreshTokenGuard)
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RefreshTokenGuard)
   @ApiBearerAuth('refresh-token')
   @ApiOperation({ summary: 'Refresh the access and refresh tokens' })
   @ApiCreatedResponse({ description: 'Tokens refreshed.', type: ResponseDto })
   @ApiUnauthorizedResponse({
     description: 'Refresh token is missing or invalid.',
   })
-  async refreshToken(@GetUser('id') userId: string): Promise<ResponseDto> {
-    return await this.authService.refreshToken(userId);
+  async refresh(
+    @GetUser('userId') userId: string,
+    @GetUser('refreshToken') refreshToken: string,
+  ): Promise<ResponseDto> {
+    return await this.authService.refresh(userId, refreshToken);;
   }
 
   @Post('logout')
