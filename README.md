@@ -19,13 +19,15 @@ One migration so far: `prisma/migrations/20261208134712_init`.
 
 ## What works today
 
-`POST /api/v1/auth` registers a user. It rejects a duplicate email with 409, hashes the password with bcrypt, creates the account with role `USER`, and returns an access token (15 minutes, signed with `JWT_ACCESS_SECRET`), a refresh token (7 days, `JWT_REFRESH_SECRET`) and the user without the password.
+`POST /api/v1/auth` registers a user. It rejects a duplicate email with 409, hashes the password with bcrypt, creates the account with role `USER`, and returns an access token (15 minutes, signed with `JWT_ACCESS_SECRET`), a refresh token (7 days, `JWT_REFRESH_SECRET`) and the user without the password. The refresh token is stored as a SHA-256 hash, never in the clear.
 
-A bearer-token `jwt` strategy is registered and resolves the user from the token subject. The refresh-token strategy and its guard exist but no route exposes them yet. The request DTOs carry `class-validator` decorators; a global `ValidationPipe` is not wired up yet, so they are not enforced at runtime.
+`POST /api/v1/auth/refresh` takes the refresh token as a bearer token, checks it against the stored hash, and returns a new access and refresh token pair. The presented token stops working as soon as a pair is issued, because the stored hash is replaced.
+
+A global `ValidationPipe` (defined in `src/common/validation.ts` and installed in `main.ts`) runs the DTOs: unknown fields and invalid values are rejected with a 400 that names the field.
 
 ## Next
 
-Catalogue, cart, order and payment modules and their endpoints; exposing the refresh route; the global validation pipe.
+Catalogue, cart, order and payment modules and their endpoints.
 
 ## Running it
 

@@ -1,19 +1,20 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { PrismaService } from '../../../prisma/prisma.service.js';
 import { Request } from 'express';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
+import { PrismaService } from '../../../prisma/prisma.service.js';
 
-Injectable();
+type RefreshPayload = { sub: string; email: string };
+
+@Injectable()
 export class RefreshTokenStrategy extends PassportStrategy(
   Strategy,
-  'jwt-refersh',
+  'jwt-refresh',
 ) {
   constructor(
     private configService: ConfigService,
-    private primsaService: PrismaService,
+    private prismaService: PrismaService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -22,36 +23,27 @@ export class RefreshTokenStrategy extends PassportStrategy(
       passReqToCallback: true,
     });
   }
-  async validate(req: Request, payload: { sub: string; email: string }) {
+
+  // The signature and expiry are checked by passport; matching the presented token
+  // against the stored hash is the service's job, so the raw token is handed over.
+  async validate(req: Request, payload: RefreshPayload) {
     const authHeader = req.headers.authorization;
     if (!authHeader) {
       throw new UnauthorizedException('refresh token not provided');
     }
-    const refreshToken = authHeader.replace('Bearer', '').trim();
+    const refreshToken = authHeader.replace(/^Bearer\s+/i, '').trim();
     if (!refreshToken) {
       throw new UnauthorizedException('refresh token is empty');
     }
 
-    const user = await this.primsaService.user.findUnique({
+    const user = await this.prismaService.user.findUnique({
       where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        refreshToken: true,
-      },
+      select: { id: true, refreshToken: true },
     });
     if (!user || !user.refreshToken) {
-      throw new UnauthorizedException(
-        'user not found or invaild refresh token',
-      );
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const refreshTokenMatches = bcrypt.compare(user.refreshToken, refreshToken);
-    if (!refreshTokenMatches) {
-      throw new UnauthorizedException('invaild refresh token');
-    }
-
-    return { email: user.email, id: user.id, role: user.role };
+    return { userId: user.id, refreshToken };
   }
 }
