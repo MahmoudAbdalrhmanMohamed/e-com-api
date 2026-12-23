@@ -52,7 +52,7 @@ export class AuthController {
     @GetUser('userId') userId: string,
     @GetUser('refreshToken') refreshToken: string,
   ): Promise<ResponseDto> {
-    return await this.authService.refresh(userId, refreshToken);;
+    return await this.authService.refresh(userId, refreshToken);
   }
 
   @Post('logout')

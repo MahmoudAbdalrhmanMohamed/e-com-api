@@ -24,7 +24,7 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async register(body: registerDto): Promise<ResponseDto> {
+  async register(body: register): Promise<ResponseDto> {
     const { email, password, firstName, lastName } = body;
 
     const existingUser = await this.prisma.user.findUnique({
@@ -95,14 +95,17 @@ export class AuthService {
 
   // Rotates: the presented token stops working the moment a new pair is issued,
   // because the stored hash is replaced.
-  async refresh(userId: string, refreshToken: string): Promise<void> {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken },
-    });
+  async refresh(
+    userId: string,
+    presentedRefreshToken: string,
+  ): Promise<ResponseDto> {
+    return this.refreshToken(userId, presentedRefreshToken);
   }
 
-  async refreshToken(userId: string): Promise<ResponseDto> {
+  async refreshToken(
+    userId: string,
+    presentedRefreshToken: string,
+  ): Promise<ResponseDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -126,7 +129,6 @@ export class AuthService {
     const tokens = await this.generateTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, tokens.refreshToken);
 
-    
     const safeUser = {
       id: user.id,
       email: user.email,
