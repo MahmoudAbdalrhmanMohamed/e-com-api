@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 
-Injectable();
+@Injectable()
 export class refreshTokenGuard extends AuthGuard('jwt-refresh') {}

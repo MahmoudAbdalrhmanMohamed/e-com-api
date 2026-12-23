@@ -6,10 +6,10 @@ import { Request } from 'express';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
-Injectable();
+@Injectable()
 export class RefreshTokenStrategy extends PassportStrategy(
   Strategy,
-  'jwt-refersh',
+  'jwt-refresh',
 ) {
   constructor(
     private configService: ConfigService,
@@ -47,7 +47,10 @@ export class RefreshTokenStrategy extends PassportStrategy(
       );
     }
 
-    const refreshTokenMatches = bcrypt.compare(user.refreshToken, refreshToken);
+    const refreshTokenMatches = await bcrypt.compare(
+      refreshToken,
+      user.refreshToken,
+    );
     if (!refreshTokenMatches) {
       throw new UnauthorizedException('invaild refresh token');
     }
