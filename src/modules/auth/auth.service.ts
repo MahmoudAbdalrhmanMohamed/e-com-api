@@ -5,23 +5,21 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { register } from './dtos/register.dto.js';
 import { ResponseDto } from './dtos/response.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { LoginDto } from './dtos/login.dto.js';
-
-const BCRYPT_ROUNDS = 10;
-const ACCESS_TOKEN_TTL = '15m';
-const REFRESH_TOKEN_TTL = '7d';
 
 @Injectable()
 export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private configService: ConfigService,
   ) {}
 
   async register(body: register): Promise<ResponseDto> {
@@ -36,7 +34,10 @@ export class AuthService {
     }
 
     try {
-      const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      const bcryptRounds = Number(
+        this.configService.get<string>('BCRYPT_ROUNDS') ?? 10,
+      );
+      const hashedPassword = await bcrypt.hash(password, bcryptRounds);
 
       const user = await this.prisma.user.create({
         data: {
@@ -75,7 +76,8 @@ export class AuthService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-        expiresIn: ACCESS_TOKEN_TTL,
+        expiresIn: (this.configService.get<string>('ACCESS_TOKEN_TTL') ??
+          '15m') as JwtSignOptions['expiresIn'],
         secret: process.env.JWT_SECRET,
       }),
       this.jwtService.signAsync(
@@ -84,7 +86,8 @@ export class AuthService {
           jti: refreshId,
         },
         {
-          expiresIn: REFRESH_TOKEN_TTL,
+          expiresIn: (this.configService.get<string>('REFRESH_TOKEN_TTL') ??
+            '7d') as JwtSignOptions['expiresIn'],
           secret: process.env.JWT_REFRESH_SECRET,
         },
       ),

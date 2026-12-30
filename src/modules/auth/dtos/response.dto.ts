@@ -2,19 +2,41 @@ import { Role } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AuthUserDto {
-  @ApiProperty({ example: 'clx123abc' })
+  @ApiProperty({
+    description: 'Unique identifier for the user.',
+    example: '00d60dea-7912-4064-b018-1431e7643267',
+    format: 'uuid',
+  })
   id: string;
 
-  @ApiProperty({ example: 'alex@example.com', format: 'email' })
+  @ApiProperty({
+    description: "User's email address.",
+    example: 'alex@example.com',
+    format: 'email',
+  })
   email: string;
 
-  @ApiPropertyOptional({ example: 'Alex', nullable: true })
+  @ApiPropertyOptional({
+    description: "User's first name.",
+    type: String,
+    example: 'Alex',
+    nullable: true,
+  })
   firstName?: string | null;
 
-  @ApiPropertyOptional({ example: 'Morgan', nullable: true })
+  @ApiPropertyOptional({
+    description: "User's last name.",
+    type: String,
+    example: 'Morgan',
+    nullable: true,
+  })
   lastName?: string | null;
 
-  @ApiProperty({ enum: Role, example: Role.USER })
+  @ApiProperty({
+    description: 'The user account role.',
+    enum: Role,
+    example: Role.USER,
+  })
   role: Role;
 }
 

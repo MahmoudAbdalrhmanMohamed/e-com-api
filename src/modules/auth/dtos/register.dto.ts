@@ -8,27 +8,38 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class register {
-  @ApiProperty({ example: 'alex@example.com', format: 'email' })
-  @IsEmail()
   @ApiProperty({
-    example: 'StrongPassword123!',
-    minLength: 8,
-    description: 'Must satisfy the configured strong-password rules.',
+    description: "User's email address.",
+    example: 'alex@example.com',
+    format: 'email',
   })
+  @IsEmail()
   @IsNotEmpty()
   email: string;
 
+  @ApiProperty({
+    description: 'Must satisfy the configured strong-password rules.',
+    example: 'StrongPassword123!',
+    format: 'password',
+    minLength: 8,
+  })
   @IsNotEmpty()
-  @ApiPropertyOptional({ example: 'O}O2&5Ray!c6' })
   @IsString()
   @IsStrongPassword()
   password: string;
 
-  @ApiPropertyOptional({ example: 'Morgan' })
+  @ApiPropertyOptional({
+    description: "User's first name.",
+    example: 'Morgan',
+  })
   @IsString()
   @IsOptional()
   firstName?: string;
 
+  @ApiPropertyOptional({
+    description: "User's last name.",
+    example: 'Smith',
+  })
   @IsString()
   @IsOptional()
   lastName?: string;

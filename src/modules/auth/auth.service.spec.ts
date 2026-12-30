@@ -1,11 +1,13 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { AuthService } from './auth.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+const sha256 = (value: string) =>
+  createHash('sha256').update(value).digest('hex');
 
 const publicUser = {
   id: 'user-1',
@@ -41,6 +43,12 @@ describe('AuthService', () => {
         AuthService,
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: jwt },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: (_key: string, defaultValue?: unknown) => defaultValue,
+          },
+        },
       ],
     }).compile();
 
@@ -68,9 +76,9 @@ describe('AuthService', () => {
       refreshToken: sha256('the-token-that-was-issued'),
     });
 
-    await expect(service.refresh('user-1', 'a-different-token')).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(
+      service.refresh('user-1', 'a-different-token'),
+    ).rejects.toThrow(UnauthorizedException);
     expect(jwt.signAsync).not.toHaveBeenCalled();
   });
 

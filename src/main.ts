@@ -33,10 +33,13 @@ async function bootstrap() {
       'API documentation for authentication and e-commerce services.',
     )
     .setVersion('1.0')
+    .addTag('App', 'Service health and greeting.')
     .addTag(
       'Authentication',
       'Register, sign in, refresh tokens, and sign out.',
     )
+    .addTag('Categories', 'Browse and manage product categories.')
+    .addTag('Users', 'Manage user profiles, passwords, and accounts.')
     .addBearerAuth(
       {
         type: 'http',

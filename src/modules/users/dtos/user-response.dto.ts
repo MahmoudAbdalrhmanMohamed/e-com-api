@@ -1,9 +1,10 @@
 import { Role } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export class userResponseDto {
+export class UserResponseDto {
   @ApiPropertyOptional({
     description: "User's first name.",
+    type: String,
     example: 'Morgan',
     nullable: true,
   })
@@ -11,6 +12,7 @@ export class userResponseDto {
 
   @ApiPropertyOptional({
     description: "User's last name.",
+    type: String,
     example: 'Smith',
     nullable: true,
   })
@@ -26,6 +28,7 @@ export class userResponseDto {
   @ApiProperty({
     description: 'Unique identifier for the user.',
     example: '00d60dea-7912-4064-b018-1431e7643267',
+    format: 'uuid',
   })
   id: string;
 

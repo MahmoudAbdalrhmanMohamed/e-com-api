@@ -18,6 +18,8 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiInternalServerErrorResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -35,6 +37,9 @@ export class AuthController {
   @ApiConflictResponse({
     description: 'An account with this email already exists.',
   })
+  @ApiInternalServerErrorResponse({
+    description: 'Failed to register user.',
+  })
   async register(@Body() body: register): Promise<ResponseDto> {
     return await this.authService.register(body);
   }
@@ -44,7 +49,7 @@ export class AuthController {
   @UseGuards(RefreshTokenGuard)
   @ApiBearerAuth('refresh-token')
   @ApiOperation({ summary: 'Refresh the access and refresh tokens' })
-  @ApiCreatedResponse({ description: 'Tokens refreshed.', type: ResponseDto })
+  @ApiOkResponse({ description: 'Tokens refreshed.', type: ResponseDto })
   @ApiUnauthorizedResponse({
     description: 'Refresh token is missing or invalid.',
   })
@@ -62,7 +67,11 @@ export class AuthController {
   @ApiCreatedResponse({
     description: 'Refresh token invalidated.',
     schema: {
-      example: { message: 'sucessfully loged out ' },
+      type: 'object',
+      required: ['message'],
+      properties: {
+        message: { type: 'string', example: 'sucessfully loged out ' },
+      },
     },
   })
   @ApiUnauthorizedResponse({
